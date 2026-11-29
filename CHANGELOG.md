@@ -4,6 +4,29 @@ All notable changes to Dă-i (formerly SpaceShift) are documented here.
 
 ## [Unreleased]
 
+## [3.2] - 2026-11-29
+
+### Added
+
+- Keyboard Light: a slider for the keyboard backlight in 1% steps, the
+  low-light and idle settings, and optional shortcuts for brighter and dimmer.
+- Input Lock has separate shortcuts for locking the keyboard and mouse together,
+  the keyboard only, or the mouse and trackpad only.
+- The lock banner shakes when a blocked key press, click or scroll is attempted.
+- Expand All opens every tool's settings at once.
+
+### Changed
+
+- New design. The window is one list of tools, each opening in place to show
+  its settings, with animations for opening, switching and changing values.
+- The menu bar panel has a row for every tool, with its switch, lock button or
+  brightness slider. Clicking a row opens that tool in the window.
+- Space Switching speed is set in 0.1× steps.
+
+### Removed
+
+- The Try it button in Space Switching.
+
 ## [3.1] - 2026-11-20
 
 ### Added

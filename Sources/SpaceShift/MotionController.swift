@@ -47,21 +47,53 @@ final class MotionController: ObservableObject {
     @Published var showsInputLock: Bool {
         didSet {
             storage.set(showsInputLock, forKey: showsLockKey)
-            if !showsInputLock, recordingTarget == .inputLock { stopRecording() }
+            if !showsInputLock, case .inputLock = recordingTarget { stopRecording() }
             configureEngine()
         }
     }
-    @Published var inputLockShortcut: SmartZoomShortcut? {
+    /// One optional shortcut per thing Input Lock can lock.
+    @Published var lockShortcuts: [LockScope: SmartZoomShortcut] {
         didSet {
             configureEngine()
-            storage.set(inputLockShortcut.flatMap { try? JSONEncoder().encode($0) }, forKey: inputLockKey)
+            for scope in LockScope.allCases {
+                storage.set(lockShortcuts[scope].flatMap { try? JSONEncoder().encode($0) }, forKey: lockKey(scope))
+            }
         }
     }
-    @Published private(set) var isInputLocked = false
-    enum RecordingTarget { case smartZoom, inputLock }
+    @Published var showsKeyboardLight: Bool {
+        didSet {
+            storage.set(showsKeyboardLight, forKey: showsLightKey)
+            if !showsKeyboardLight, case .keyboardLight = recordingTarget { stopRecording() }
+            configureEngine()
+        }
+    }
+    @Published var lightShortcuts: [LightStep: SmartZoomShortcut] {
+        didSet {
+            configureEngine()
+            for step in LightStep.allCases {
+                storage.set(lightShortcuts[step].flatMap { try? JSONEncoder().encode($0) }, forKey: lightKey(step))
+            }
+        }
+    }
+    let keyboardLight = KeyboardLightManager()
+    @Published private(set) var keyboardLocked = false
+    @Published private(set) var mouseLocked = false
+    var isInputLocked: Bool { keyboardLocked || mouseLocked }
+    enum RecordingTarget: Equatable { case smartZoom, inputLock(LockScope), keyboardLight(LightStep) }
     @Published private(set) var recordingTarget: RecordingTarget?
     var isRecordingSmartZoom: Bool { recordingTarget == .smartZoom }
-    var isRecordingInputLock: Bool { recordingTarget == .inputLock }
+    var isRecordingInputLock: Bool {
+        if case .inputLock = recordingTarget { return true }
+        return false
+    }
+    var isRecordingKeyboardLight: Bool {
+        if case .keyboardLight = recordingTarget { return true }
+        return false
+    }
+    /// Space switching and every shortcut need the event tap, which needs Accessibility access.
+    var needsAccessibility: Bool {
+        showsSpaceSwitching || showsSmartZoom || showsInputLock || (showsKeyboardLight && !lightShortcuts.isEmpty)
+    }
     private var isTapRunning = false
     @Published private(set) var recordingHint: String?
     @Published private(set) var hasAccessibilityPermission = false
@@ -78,8 +110,18 @@ final class MotionController: ObservableObject {
     private let showsSpaceKey = "toolSpaceSwitching"
     private let showsZoomKey = "toolSmartZoom"
     private let showsLockKey = "toolInputLock"
+    private let showsLightKey = "toolKeyboardLight"
     private let toolOrderKey = "toolOrder"
-    private let inputLockKey = "inputLockShortcut"
+    private func lightKey(_ step: LightStep) -> String {
+        step == .brighter ? "keyboardLightBrighterShortcut" : "keyboardLightDimmerShortcut"
+    }
+    private func lockKey(_ scope: LockScope) -> String {
+        switch scope {
+        case .both: "inputLockShortcut"
+        case .keyboard: "inputLockKeyboardShortcut"
+        case .mouse: "inputLockMouseShortcut"
+        }
+    }
     private let lockOverlay = LockOverlay()
     private var permissionTimer: Timer?
     private var secureInputTimer: Timer?
@@ -93,18 +135,34 @@ final class MotionController: ObservableObject {
         showsSpaceSwitching = storage.object(forKey: showsSpaceKey) as? Bool ?? true
         showsSmartZoom = storage.object(forKey: showsZoomKey) as? Bool ?? true
         showsInputLock = storage.object(forKey: showsLockKey) as? Bool ?? true
+        showsKeyboardLight = storage.object(forKey: showsLightKey) as? Bool ?? true
+        lightShortcuts = [:]
         let savedOrder = (storage.stringArray(forKey: toolOrderKey) ?? []).compactMap(Tool.init(rawValue:))
         toolOrder = savedOrder + Tool.allCases.filter { !savedOrder.contains($0) }
-        inputLockShortcut = storage.data(forKey: inputLockKey)
-            .flatMap { try? JSONDecoder().decode(SmartZoomShortcut.self, from: $0) }
-            .flatMap { $0.conflict == nil ? $0 : nil }
+        lockShortcuts = [:]
         smartZoomShortcut = storage.data(forKey: smartZoomKey)
             .flatMap { try? JSONDecoder().decode(SmartZoomShortcut.self, from: $0) }
             .flatMap { $0.conflict == nil ? $0 : nil }
         engine.velocity = speed
         engine.smartZoomShortcut = showsSmartZoom ? smartZoomShortcut : nil
-        engine.onLockChange = { [weak self] locked in
-            MainActor.assumeIsolated { self?.inputLockChanged(locked) }
+        for scope in LockScope.allCases {
+            let saved = storage.data(forKey: lockKey(scope))
+                .flatMap { try? JSONDecoder().decode(SmartZoomShortcut.self, from: $0) }
+            if let saved, saved.conflict == nil { lockShortcuts[scope] = saved }
+        }
+        for step in LightStep.allCases {
+            let saved = storage.data(forKey: lightKey(step))
+                .flatMap { try? JSONDecoder().decode(SmartZoomShortcut.self, from: $0) }
+            if let saved, saved.conflict == nil { lightShortcuts[step] = saved }
+        }
+        engine.onLightStep = { [weak self] step in
+            MainActor.assumeIsolated { self?.keyboardLight.step(brighter: step == .brighter) }
+        }
+        engine.onBlockedInput = { [weak self] in
+            MainActor.assumeIsolated { self?.lockOverlay.nudge() }
+        }
+        engine.onLockChange = { [weak self] in
+            MainActor.assumeIsolated { self?.inputLockChanged() }
         }
         // Locking the screen or sleeping releases Input Lock, so there is always a way out.
         let workspace = NSWorkspace.shared.notificationCenter
@@ -160,25 +218,18 @@ final class MotionController: ObservableObject {
         speed = velocity
     }
 
-    func testRight() {
-        guard isRunning else { return }
-        engine.switchSpace(.right)
-    }
-
     func smartZoom() {
         guard isRunning else { return }
         engine.smartZoom()
     }
 
     /// Captures the next shortcut, double-tap or extra mouse button pressed in one of the app's windows.
-    func startRecordingSmartZoom() { startRecording(.smartZoom) }
-    func startRecordingInputLock() { startRecording(.inputLock) }
-
-    private func startRecording(_ target: RecordingTarget) {
+    func startRecording(_ target: RecordingTarget) {
         guard recordingMonitor == nil else { return }
         // Otherwise the event tap would swallow the current shortcut before it can be re-recorded.
         engine.smartZoomShortcut = nil
-        engine.inputLockShortcut = nil
+        engine.setLockShortcuts([:])
+        engine.setLightShortcuts([:])
         recordingTarget = target
         recordingHint = nil
         // A menu bar app's window can be clicked without becoming key, and then sees no key presses.
@@ -192,16 +243,15 @@ final class MotionController: ObservableObject {
                 guard let self else { return }
                 switch recorder.handle(event) {
                 case .captured(let shortcut):
-                    let other = target == .smartZoom ? self.inputLockShortcut : self.smartZoomShortcut
-                    if shortcut == other {
-                        let owner = target == .smartZoom ? "Input Lock" : "Smart Zoom"
+                    if let owner = self.owner(of: shortcut, except: target) {
                         self.recordingHint = "\(shortcut.label) is already used for \(owner)"
                         return
                     }
                     self.stopRecording()
                     switch target {
                     case .smartZoom: self.smartZoomShortcut = shortcut
-                    case .inputLock: self.inputLockShortcut = shortcut
+                    case .inputLock(let scope): self.lockShortcuts[scope] = shortcut
+                    case .keyboardLight(let step): self.lightShortcuts[step] = shortcut
                     }
                 case .hint(let hint):
                     self.recordingHint = hint
@@ -225,11 +275,35 @@ final class MotionController: ObservableObject {
         configureEngine()
     }
 
-    /// Locks the keyboard and mouse buttons until the Input Lock shortcut is pressed.
-    func lockInput() {
-        guard showsInputLock, inputLockShortcut != nil, isTapRunning else { return }
-        engine.isLocked = true
-        inputLockChanged(true)
+    private func owner(of shortcut: SmartZoomShortcut, except target: RecordingTarget) -> String? {
+        if target != .smartZoom, shortcut == smartZoomShortcut { return "Smart Zoom" }
+        for scope in LockScope.allCases where target != .inputLock(scope) && shortcut == lockShortcuts[scope] {
+            return "Input Lock"
+        }
+        for step in LightStep.allCases where target != .keyboardLight(step) && shortcut == lightShortcuts[step] {
+            return "Keyboard Light"
+        }
+        return nil
+    }
+
+    /// Locks that input until one of the lock shortcuts releases it.
+    func lockInput(_ scope: LockScope) {
+        guard showsInputLock, lockShortcuts[scope] != nil, isTapRunning else { return }
+        engine.setLock(keyboard: scope != .mouse, mouse: scope != .keyboard)
+        inputLockChanged()
+    }
+
+    /// The first lock that has a shortcut, for the menu bar panel.
+    var primaryLock: (scope: LockScope, shortcut: SmartZoomShortcut)? {
+        LockScope.allCases.lazy.compactMap { scope in self.lockShortcuts[scope].map { (scope, $0) } }.first
+    }
+
+    /// The shortcut that releases the given lock state, or nil when none can.
+    private func unlockLabel(keyboard: Bool, mouse: Bool) -> String? {
+        if let both = lockShortcuts[.both] { return both.label }
+        let needed = [(keyboard, LockScope.keyboard), (mouse, .mouse)].filter(\.0).map { lockShortcuts[$0.1]?.label }
+        guard !needed.contains(nil) else { return nil }
+        return needed.compactMap { $0 }.joined(separator: " and ")
     }
 
     func moveTool(_ tool: Tool, to index: Int) {
@@ -239,14 +313,20 @@ final class MotionController: ObservableObject {
 
     func unlockInput() {
         guard isInputLocked else { return }
-        engine.isLocked = false
-        inputLockChanged(false)
+        engine.setLock(keyboard: false, mouse: false)
+        inputLockChanged()
     }
 
-    private func inputLockChanged(_ locked: Bool) {
-        isInputLocked = locked
-        if locked, let shortcut = inputLockShortcut {
-            lockOverlay.show(unlockWith: shortcut.label)
+    private func inputLockChanged() {
+        // Never stay locked without a shortcut that can release it.
+        if engine.isLocked, unlockLabel(keyboard: engine.keyboardLocked, mouse: engine.mouseLocked) == nil {
+            engine.setLock(keyboard: false, mouse: false)
+        }
+        keyboardLocked = engine.keyboardLocked
+        mouseLocked = engine.mouseLocked
+        if let label = unlockLabel(keyboard: keyboardLocked, mouse: mouseLocked), isInputLocked {
+            let name = keyboardLocked && mouseLocked ? "Keyboard and mouse" : keyboardLocked ? "Keyboard" : "Mouse"
+            lockOverlay.show(locked: name, unlockWith: label)
         } else {
             lockOverlay.hide()
         }
@@ -276,17 +356,17 @@ final class MotionController: ObservableObject {
         }
         let accelerates = isEnabled && showsSpaceSwitching
         let zoomShortcut = showsSmartZoom ? smartZoomShortcut : nil
-        let lockShortcut = showsInputLock ? inputLockShortcut : nil
+        let lockShortcuts = showsInputLock ? lockShortcuts : [:]
+        let lightShortcuts = showsKeyboardLight && keyboardLight.isSupported ? lightShortcuts : [:]
         if recordingTarget == nil {
             engine.smartZoomShortcut = zoomShortcut
-            engine.inputLockShortcut = lockShortcut
+            engine.setLockShortcuts(lockShortcuts)
+            engine.setLightShortcuts(lightShortcuts)
         }
-        if lockShortcut == nil, engine.isLocked {
-            engine.isLocked = false
-            inputLockChanged(false)
-        }
+        if !showsInputLock, engine.isLocked { engine.setLock(keyboard: false, mouse: false) }
+        if engine.isLocked || isInputLocked { inputLockChanged() }
         // The shortcuts share the event tap, so it keeps running while Space switching is off.
-        guard accelerates || zoomShortcut != nil || lockShortcut != nil else {
+        guard accelerates || zoomShortcut != nil || !lockShortcuts.isEmpty || !lightShortcuts.isEmpty else {
             stopEngine()
             message = "Paused"
             return
@@ -304,7 +384,7 @@ final class MotionController: ObservableObject {
         engine.stop()
         isRunning = false
         isTapRunning = false
-        if isInputLocked { inputLockChanged(false) }
+        if isInputLocked { inputLockChanged() }
     }
 
     private func startPermissionPolling() {

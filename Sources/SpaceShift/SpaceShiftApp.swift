@@ -42,7 +42,6 @@ struct SpaceShiftApp: App {
     var body: some Scene {
         WindowGroup("Dă-i", id: "main") {
             ContentView(controller: controller, launchAtLogin: launchAtLogin, keepAwake: keepAwake)
-                .frame(width: 460)
                 .preferredColorScheme(.dark)
         }
         .windowResizability(.contentSize)

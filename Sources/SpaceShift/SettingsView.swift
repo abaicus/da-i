@@ -27,7 +27,7 @@ struct SettingsView: View {
                         get: { launchAtLogin.isEnabled },
                         set: { launchAtLogin.setEnabled($0) }
                     ))
-                    .toggleStyle(TintSwitchStyle(tint: .brand, small: true))
+                    .toggleStyle(TintSwitchStyle(tint: .brand))
                     .help("Start Dă-i when you log in")
                 }
                 .padding(.horizontal, Theme.Space.l)
@@ -40,7 +40,7 @@ struct SettingsView: View {
         .frame(width: 380)
         .background(alignment: .top) {
             ZStack(alignment: .top) {
-                Theme.background
+                Backdrop()
                 Text("Settings")
                     .font(Theme.bodyStrong)
                     .foregroundStyle(Theme.tertiary)
@@ -83,6 +83,7 @@ struct SettingsView: View {
         case .smartZoom: $controller.showsSmartZoom
         case .keepAwake: $keepAwake.isAvailable
         case .inputLock: $controller.showsInputLock
+        case .keyboardLight: $controller.showsKeyboardLight
         }
     }
 
@@ -95,21 +96,14 @@ struct SettingsView: View {
                     .foregroundStyle(Theme.tertiary)
                     .frame(width: 16)
                     .accessibilityHidden(true)
-                Image(systemName: tool.symbol)
-                    .font(.system(size: 13, weight: .bold))
-                    .foregroundStyle(.white)
-                    .frame(width: 28, height: 28)
-                    .background(tool.tint.gradient, in: RoundedRectangle(cornerRadius: Theme.Radius.small, style: .continuous))
-                    .saturation(isOn.wrappedValue ? 1 : 0)
-                    .opacity(isOn.wrappedValue ? 1 : 0.6)
-                    .accessibilityHidden(true)
+                ToolIcon(tool: tool, active: isOn.wrappedValue)
             }
             Text(tool.title)
                 .font(Theme.body)
                 .foregroundStyle(Theme.primary)
             Spacer()
             Toggle(tool.title, isOn: isOn)
-                .toggleStyle(TintSwitchStyle(tint: tool.tint, small: true))
+                .toggleStyle(TintSwitchStyle(tint: tool.tint))
                 .help(isOn.wrappedValue ? "Switch \(tool.title) off and hide it" : "Switch \(tool.title) on and show it")
         }
         .padding(.leading, Theme.Space.m)

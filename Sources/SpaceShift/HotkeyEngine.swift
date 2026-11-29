@@ -3,6 +3,20 @@
 import ApplicationServices
 import Foundation
 
+/// What an Input Lock shortcut locks.
+enum LockScope: String, CaseIterable, Identifiable {
+    case both, keyboard, mouse
+
+    var id: String { rawValue }
+}
+
+/// A keyboard backlight shortcut.
+enum LightStep: String, CaseIterable, Identifiable {
+    case brighter, dimmer
+
+    var id: String { rawValue }
+}
+
 /// Replaces real keyboard/trackpad Space switches with a native Dock swipe
 /// whose velocity is controlled by the user.
 /// Technique adapted from jurplel/InstantSpaceSwitcher (MIT License).
@@ -27,22 +41,67 @@ final class HotkeyEngine: @unchecked Sendable {
         get { zoomTrigger.shortcut }
         set { zoomTrigger.shortcut = newValue }
     }
-    var inputLockShortcut: SmartZoomShortcut? {
-        get { lockTrigger.shortcut }
-        set { lockTrigger.shortcut = newValue }
-    }
-    /// While true, every key press, click, scroll and gesture is swallowed except the unlock shortcut.
-    var isLocked = false
-    /// Called on the main thread when the lock shortcut toggles the lock.
-    var onLockChange: ((Bool) -> Void)?
+    /// Locked input is swallowed, except the lock shortcuts.
+    private(set) var keyboardLocked = false
+    /// Clicks, drags, scrolling and trackpad gestures.
+    private(set) var mouseLocked = false
+    var isLocked: Bool { keyboardLocked || mouseLocked }
+    /// Called on the main thread when a lock shortcut changes what is locked.
+    var onLockChange: (() -> Void)?
+    /// Called on the main thread when a press, click or scroll is swallowed by the lock.
+    var onBlockedInput: (() -> Void)?
+    /// Called on the main thread when a keyboard backlight shortcut is pressed.
+    var onLightStep: ((LightStep) -> Void)?
+    private var lastBlockedTime: TimeInterval = 0
     private let zoomTrigger = ShortcutTrigger()
-    private let lockTrigger = ShortcutTrigger()
+    private let lockTriggers: [LockScope: ShortcutTrigger] = [
+        .both: ShortcutTrigger(), .keyboard: ShortcutTrigger(), .mouse: ShortcutTrigger(),
+    ]
+
+    private let lightTriggers: [LightStep: ShortcutTrigger] = [.brighter: ShortcutTrigger(), .dimmer: ShortcutTrigger()]
 
     init() {
         zoomTrigger.action = { [unowned self] in smartZoom() }
-        lockTrigger.action = { [unowned self] in
-            isLocked.toggle()
-            onLockChange?(isLocked)
+        for (step, trigger) in lightTriggers {
+            trigger.repeats = true
+            trigger.action = { [unowned self] in onLightStep?(step) }
+        }
+        for (scope, trigger) in lockTriggers {
+            trigger.action = { [unowned self] in
+                toggleLock(scope)
+                onLockChange?()
+            }
+        }
+    }
+
+    func setLockShortcuts(_ shortcuts: [LockScope: SmartZoomShortcut]) {
+        for (scope, trigger) in lockTriggers where trigger.shortcut != shortcuts[scope] {
+            trigger.shortcut = shortcuts[scope]
+        }
+    }
+
+    func setLightShortcuts(_ shortcuts: [LightStep: SmartZoomShortcut]) {
+        for (step, trigger) in lightTriggers where trigger.shortcut != shortcuts[step] {
+            trigger.shortcut = shortcuts[step]
+        }
+    }
+
+    func setLock(keyboard: Bool, mouse: Bool) {
+        keyboardLocked = keyboard
+        mouseLocked = mouse
+    }
+
+    /// The combined shortcut releases whatever is locked; the other two toggle their own half.
+    private func toggleLock(_ scope: LockScope) {
+        switch scope {
+        case .both:
+            let lock = !isLocked
+            keyboardLocked = lock
+            mouseLocked = lock
+        case .keyboard:
+            keyboardLocked.toggle()
+        case .mouse:
+            mouseLocked.toggle()
         }
     }
 
@@ -99,8 +158,9 @@ final class HotkeyEngine: @unchecked Sendable {
         swipeTracking = false
         swipeFired = false
         zoomTrigger.reset()
-        lockTrigger.reset()
-        isLocked = false
+        lockTriggers.values.forEach { $0.reset() }
+        lightTriggers.values.forEach { $0.reset() }
+        setLock(keyboard: false, mouse: false)
         if let eventTap { CGEvent.tapEnable(tap: eventTap, enable: false) }
         if let runLoopSource {
             CFRunLoopRemoveSource(CFRunLoopGetMain(), runLoopSource, .commonModes)
@@ -139,13 +199,25 @@ final class HotkeyEngine: @unchecked Sendable {
             return Unmanaged.passUnretained(event)
         }
 
-        if lockTrigger.consume(type: type, event: event) { return nil }
-        if isLocked {
+        // Every trigger sees the event, so each keeps its own double-tap state.
+        let lockConsumed = lockTriggers.values.map { $0.consume(type: type, event: event) }
+        if lockConsumed.contains(true) { return nil }
+        let isKeyboard = type == .keyDown || type == .keyUp || type == .flagsChanged || type.rawValue == 14
+        if isKeyboard ? keyboardLocked : mouseLocked {
             // A release that leaves no modifier held passes, so apps never see one stuck down.
             let heldModifiers = event.flags.rawValue & (SmartZoomShortcut.modifierMask | CGEventFlags.maskSecondaryFn.rawValue)
+            let isAttempt = type == .keyDown || type == .scrollWheel
+                || type == .leftMouseDown || type == .rightMouseDown || type == .otherMouseDown
+            let now = ProcessInfo.processInfo.systemUptime
+            if isAttempt, now - lastBlockedTime > 0.3 {
+                lastBlockedTime = now
+                onBlockedInput?()
+            }
             return type == .flagsChanged && heldModifiers == 0 ? Unmanaged.passUnretained(event) : nil
         }
         if zoomTrigger.consume(type: type, event: event) { return nil }
+        let lightConsumed = lightTriggers.values.map { $0.consume(type: type, event: event) }
+        if lightConsumed.contains(true) { return nil }
         guard acceleratesSpaces else { return Unmanaged.passUnretained(event) }
 
         if type == .keyDown || type == .keyUp {
@@ -399,6 +471,8 @@ final class ShortcutTrigger {
         didSet { reset() }
     }
     var action: () -> Void = {}
+    /// Runs the action again on each key repeat while a key shortcut is held.
+    var repeats = false
     private var held = false
     private var lastTapTime: TimeInterval = 0
     private var modifierDownTime: TimeInterval = 0
@@ -442,7 +516,7 @@ final class ShortcutTrigger {
                 return held
             }
             guard modifiers == shortcut.modifiers else { return false }
-            if !held { action() }
+            if !held || repeats { action() }
             held = true
             return true
 

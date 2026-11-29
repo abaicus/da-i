@@ -7,10 +7,17 @@ import SwiftUI
 @MainActor
 final class LockOverlay {
     private var panel: NSPanel?
+    private let state = LockBannerState()
 
-    func show(unlockWith shortcut: String) {
+    /// Shakes the banner to show that input was blocked.
+    func nudge() {
+        guard panel != nil else { return }
+        state.nudges += 1
+    }
+
+    func show(locked: String, unlockWith shortcut: String) {
         hide()
-        let host = NSHostingView(rootView: LockBanner(shortcut: shortcut))
+        let host = NSHostingView(rootView: LockBanner(state: state, locked: locked, shortcut: shortcut))
         let size = host.fittingSize
         let panel = NSPanel(
             contentRect: NSRect(origin: .zero, size: size),
@@ -36,7 +43,23 @@ final class LockOverlay {
     }
 }
 
+@MainActor
+final class LockBannerState: ObservableObject {
+    @Published var nudges = 0
+}
+
+private struct Shake: GeometryEffect {
+    var animatableData: CGFloat
+
+    func effectValue(size: CGSize) -> ProjectionTransform {
+        ProjectionTransform(CGAffineTransform(translationX: 8 * sin(animatableData * .pi * 6), y: 0))
+    }
+}
+
 struct LockBanner: View {
+    @ObservedObject var state = LockBannerState()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    var locked = "Keyboard and mouse"
     let shortcut: String
 
     var body: some View {
@@ -46,8 +69,9 @@ struct LockBanner: View {
                 .foregroundStyle(.white)
                 .frame(width: 32, height: 32)
                 .background(Tint.lock.gradient, in: RoundedRectangle(cornerRadius: Theme.Radius.small, style: .continuous))
+                .symbolEffect(.bounce, value: state.nudges)
             VStack(alignment: .leading, spacing: 2) {
-                Text("Keyboard and mouse locked")
+                Text("\(locked) locked")
                     .font(Theme.title)
                     .foregroundStyle(Theme.primary)
                 Text("Press \(shortcut) to unlock")
@@ -61,6 +85,8 @@ struct LockBanner: View {
         .background(Theme.surface, in: Capsule())
         .overlay { Capsule().strokeBorder(.white.opacity(0.12), lineWidth: 1) }
         .shadow(color: .black.opacity(0.4), radius: 12, y: 6)
+        .modifier(Shake(animatableData: reduceMotion ? 0 : CGFloat(state.nudges)))
+        .animation(.easeOut(duration: 0.4), value: state.nudges)
         .padding(Theme.Space.xl)
         .preferredColorScheme(.dark)
     }

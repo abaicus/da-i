@@ -31,7 +31,7 @@ struct AboutView: View {
                         .foregroundStyle(Theme.tertiary)
                 }
             }
-            Text("Faster Space switching, Smart Zoom from any shortcut, Keep Awake and Input Lock.")
+            Text("Faster Space switching, Smart Zoom from any shortcut, Keep Awake, Input Lock and Keyboard Light.")
                 .font(Theme.body)
                 .foregroundStyle(Theme.secondary)
                 .multilineTextAlignment(.center)
@@ -49,7 +49,7 @@ struct AboutView: View {
         .padding(.bottom, Theme.Space.xl)
         .padding(.top, Theme.Space.s)
         .frame(width: 320)
-        .background { Theme.background.ignoresSafeArea() }
+        .background { Backdrop().ignoresSafeArea() }
     }
 
     private var divider: some View {
