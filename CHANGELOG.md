@@ -4,6 +4,13 @@ All notable changes to Dă-i (formerly SpaceShift) are documented here.
 
 ## [Unreleased]
 
+## [3.2.1] - 2026-12-02
+
+### Fixed
+
+- The menu bar panel and the windows opened slowly, with their rows drifting
+  into place over several seconds.
+
 ## [3.2] - 2026-11-29
 
 ### Added
@@ -110,6 +117,8 @@ First release of the fork, renamed from SpaceShift to Dă-i.
 - No networking, analytics, updater, or event logging.
 - Optimized and stripped release binary with hardened runtime enabled.
 
+[3.2.1]: https://github.com/abaicus/da-i/releases/tag/v3.2.1
+[3.2]: https://github.com/abaicus/da-i/releases/tag/v3.2
 [3.1]: https://github.com/abaicus/da-i/releases/tag/v3.1
 [3.0]: https://github.com/abaicus/da-i/releases/tag/v3.0
 [2.5]: https://github.com/ReutS1/SpaceShift/releases/tag/v2.5

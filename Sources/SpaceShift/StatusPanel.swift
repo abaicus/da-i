@@ -64,7 +64,7 @@ struct StatusPanel: View {
         }
         .padding(Theme.Space.m)
         .frame(width: 300)
-        .background { Backdrop() }
+        .background { Backdrop(drifts: false) }
         .preferredColorScheme(.dark)
         .animation(Theme.motion, value: keepAwake.isActive)
         .animation(Theme.motion, value: keepAwake.hasTimedSession)

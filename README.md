@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/abaicus/da-i/releases/download/v3.2/Da-i-3.2.dmg"><strong>Download Dă-i 3.2</strong></a>
+  <a href="https://github.com/abaicus/da-i/releases/download/v3.2.1/Da-i-3.2.1.dmg"><strong>Download Dă-i 3.2.1</strong></a>
   ·
   <a href="https://github.com/abaicus/da-i/releases">All releases</a>
 </p>
@@ -109,7 +109,7 @@ brew install --cask abaicus/tap/da-i
 
 Then launch Dă-i and continue from step 4. Or install it by hand:
 
-1. Download [`Da-i-3.2.dmg`](https://github.com/abaicus/da-i/releases/download/v3.2/Da-i-3.2.dmg).
+1. Download [`Da-i-3.2.1.dmg`](https://github.com/abaicus/da-i/releases/download/v3.2.1/Da-i-3.2.1.dmg).
 2. Open the disk image and drag **Dă-i** to **Applications**.
 3. Launch Dă-i.
 4. Click **Open Settings…**, then switch Dă-i on under **System Settings → Privacy & Security → Accessibility**, or drag the Dă-i tile shown on that window into the list.

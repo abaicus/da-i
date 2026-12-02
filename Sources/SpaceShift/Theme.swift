@@ -235,6 +235,7 @@ struct Entrance: ViewModifier {
 
 /// The graphite backdrop every window sits on, warmed by the app icon's colours.
 struct Backdrop: View {
+    var drifts = true
     @State private var drifted = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -250,10 +251,11 @@ struct Backdrop: View {
                 colors: [Tint.brand.start.opacity(0.10), .clear],
                 center: drifted ? UnitPoint(x: 0.25, y: 0.9) : .bottomLeading, startRadius: 0, endRadius: 380)
         }
-        // The two glows drift slowly back and forth.
+        // Scoped to the glows: withAnimation here would slow every change made in the same update.
+        .animation(.easeInOut(duration: 9).repeatForever(autoreverses: true), value: drifted)
         .onAppear {
-            guard !reduceMotion else { return }
-            withAnimation(.easeInOut(duration: 9).repeatForever(autoreverses: true)) { drifted = true }
+            guard drifts, !reduceMotion else { return }
+            drifted = true
         }
     }
 }
