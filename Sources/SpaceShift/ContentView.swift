@@ -8,6 +8,7 @@ struct ContentView: View {
     @ObservedObject var launchAtLogin: LaunchAtLoginManager
     @ObservedObject var keepAwake: KeepAwakeManager
     @ObservedObject private var light: KeyboardLightManager
+    @ObservedObject private var showKeys: KeyOverlaySettings
     /// Written by the menu bar panel to open the window on a tool.
     @AppStorage("selectedTool") private var requestedTool = ""
     /// Raw values of the tools whose settings are open, comma-separated.
@@ -22,6 +23,7 @@ struct ContentView: View {
         self.launchAtLogin = launchAtLogin
         self.keepAwake = keepAwake
         light = controller.keyboardLight
+        showKeys = controller.showKeysSettings
     }
 
     private func isVisible(_ tool: Tool) -> Bool {
@@ -31,6 +33,7 @@ struct ContentView: View {
         case .keepAwake: keepAwake.isAvailable
         case .inputLock: controller.showsInputLock
         case .keyboardLight: controller.showsKeyboardLight
+        case .showKeys: controller.showsShowKeys
         }
     }
 
@@ -62,6 +65,7 @@ struct ContentView: View {
         case .keepAwake: keepAwake.isActive
         case .inputLock: controller.isInputLocked
         case .keyboardLight: light.isSupported && !light.isSuppressed && light.brightness > 0
+        case .showKeys: controller.showKeysEnabled
         }
     }
 
@@ -80,6 +84,8 @@ struct ContentView: View {
             return controller.primaryLock.map { "\($0.shortcut.label) locks and unlocks" } ?? "No shortcut yet"
         case .keyboardLight:
             return light.statusLine ?? light.percent
+        case .showKeys:
+            return controller.showKeysEnabled ? "Showing the shortcuts you press" : "Off"
         }
     }
 
@@ -190,6 +196,10 @@ struct ContentView: View {
                     Toggle("Keep Awake", isOn: $keepAwake.isActive)
                         .toggleStyle(TintSwitchStyle(tint: .awake))
                         .help("Stop the Mac and its display from sleeping")
+                case .showKeys:
+                    Toggle("Show Keys", isOn: $controller.showKeysEnabled)
+                        .toggleStyle(TintSwitchStyle(tint: .keys))
+                        .help("Show each shortcut you press on screen")
                 default: EmptyView()
                 }
                 Button {
@@ -230,6 +240,7 @@ struct ContentView: View {
         case .keepAwake: KeepAwakeSettings(keepAwake: keepAwake)
         case .inputLock: inputLockControls
         case .keyboardLight: keyboardLightControls
+        case .showKeys: showKeysControls
         }
     }
 
@@ -332,6 +343,34 @@ struct ContentView: View {
                 .help("Lock now. Press \(label) to unlock.")
                 .accessibilityLabel("Lock \(title.lowercased()) now")
             }
+        }
+    }
+
+    @ViewBuilder private var showKeysControls: some View {
+        VStack(spacing: Theme.Space.s) {
+            row("Show", help: "Which key presses appear on screen") {
+                PillMenu(title: "Show", selection: $showKeys.keys, options: KeyOverlaySettings.Keys.allCases, label: \.title)
+            }
+            row("Size", help: "How large the keys are drawn") {
+                PillMenu(title: "Size", selection: $showKeys.size, options: KeyOverlaySettings.Size.allCases, label: \.title)
+            }
+            row("Position", help: "Where along the bottom of the screen the keys appear") {
+                PillMenu(title: "Position", selection: $showKeys.position, options: KeyOverlaySettings.Position.allCases, label: \.title)
+            }
+        }
+        slider("Stay on screen for", value: showKeys.durationLabel) {
+            TintSlider(value: $showKeys.duration, in: KeyOverlaySettings.durations, step: 0.5, tint: .keys)
+                .accessibilityLabel("Time on screen")
+                .accessibilityValue(showKeys.durationLabel)
+                .help("How long the keys stay after the last press")
+        }
+        switch showKeys.keys {
+        case .shortcuts:
+            note("Shows key combinations with ⌘, ⌃ or ⌥ and function keys, for screen recordings and demos. Plain typing is never shown.")
+        case .special:
+            note("Also shows keys such as ↩, ⎋, ⇥ and the arrows. Letters and digits you type are never shown.")
+        case .all:
+            note("Shows everything you type as running text, including passwords. Switch back before typing anything private.")
         }
     }
 

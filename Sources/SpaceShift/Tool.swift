@@ -3,7 +3,7 @@
 import SwiftUI
 
 enum Tool: String, CaseIterable, Identifiable {
-    case spaceSwitching, smartZoom, keepAwake, inputLock, keyboardLight
+    case spaceSwitching, smartZoom, keepAwake, inputLock, keyboardLight, showKeys
 
     var id: String { rawValue }
 
@@ -14,6 +14,7 @@ enum Tool: String, CaseIterable, Identifiable {
         case .keepAwake: "Keep Awake"
         case .inputLock: "Input Lock"
         case .keyboardLight: "Keyboard Light"
+        case .showKeys: "Show Keys"
         }
     }
 
@@ -24,6 +25,7 @@ enum Tool: String, CaseIterable, Identifiable {
         case .keepAwake: "cup.and.saucer.fill"
         case .inputLock: "lock.fill"
         case .keyboardLight: "light.max"
+        case .showKeys: "keyboard"
         }
     }
 
@@ -34,6 +36,7 @@ enum Tool: String, CaseIterable, Identifiable {
         case .keepAwake: .awake
         case .inputLock: .lock
         case .keyboardLight: .light
+        case .showKeys: .keys
         }
     }
 }

@@ -70,6 +70,22 @@ struct SmartZoomShortcut: Codable, Equatable {
             label: symbols(for: flags) + name)
     }
 
+    /// One entry per key, for showing the shortcut as key caps.
+    var caps: [String] {
+        switch kind {
+        case .key, .mouseButton:
+            let symbols = Self.symbols(for: NSEvent.ModifierFlags(rawValue: UInt(modifiers)))
+            return symbols.map(String.init) + [String(label.dropFirst(symbols.count))]
+        case .doubleKey, .keySequence, .doubleModifier:
+            return label.split(separator: " ").map(String.init)
+        }
+    }
+
+    /// True for keys shown by a glyph or a name, such as ↩, ⎋ and the arrows.
+    static func isNamedKey(_ keyCode: UInt16) -> Bool {
+        namedKeys[Int64(keyCode)] != nil
+    }
+
     static func isFunctionKey(_ keyCode: UInt16) -> Bool {
         functionKeys[Int64(keyCode)] != nil
     }

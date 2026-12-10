@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
+import AppKit
 import ApplicationServices
 import Foundation
 
@@ -52,6 +53,10 @@ final class HotkeyEngine: @unchecked Sendable {
     var onBlockedInput: (() -> Void)?
     /// Called on the main thread when a keyboard backlight shortcut is pressed.
     var onLightStep: ((LightStep) -> Void)?
+    /// Called on the main thread with the key caps of one of the app's shortcuts when it fires.
+    var onKeys: (([String]) -> Void)?
+    /// Called on the main thread for every key press that is not blocked by the lock.
+    var onKeyDown: ((NSEvent) -> Void)?
     private var lastBlockedTime: TimeInterval = 0
     private let zoomTrigger = ShortcutTrigger()
     private let lockTriggers: [LockScope: ShortcutTrigger] = [
@@ -61,17 +66,28 @@ final class HotkeyEngine: @unchecked Sendable {
     private let lightTriggers: [LightStep: ShortcutTrigger] = [.brighter: ShortcutTrigger(), .dimmer: ShortcutTrigger()]
 
     init() {
-        zoomTrigger.action = { [unowned self] in smartZoom() }
+        zoomTrigger.action = { [unowned self] in
+            smartZoom()
+            fired(zoomTrigger)
+        }
         for (step, trigger) in lightTriggers {
             trigger.repeats = true
-            trigger.action = { [unowned self] in onLightStep?(step) }
+            trigger.action = { [unowned self] in
+                onLightStep?(step)
+                fired(trigger)
+            }
         }
         for (scope, trigger) in lockTriggers {
             trigger.action = { [unowned self] in
                 toggleLock(scope)
                 onLockChange?()
+                fired(trigger)
             }
         }
+    }
+
+    private func fired(_ trigger: ShortcutTrigger) {
+        if let shortcut = trigger.shortcut { onKeys?(shortcut.caps) }
     }
 
     func setLockShortcuts(_ shortcuts: [LockScope: SmartZoomShortcut]) {
@@ -215,6 +231,7 @@ final class HotkeyEngine: @unchecked Sendable {
             }
             return type == .flagsChanged && heldModifiers == 0 ? Unmanaged.passUnretained(event) : nil
         }
+        if type == .keyDown, let onKeyDown, let pressed = NSEvent(cgEvent: event) { onKeyDown(pressed) }
         if zoomTrigger.consume(type: type, event: event) { return nil }
         let lightConsumed = lightTriggers.values.map { $0.consume(type: type, event: event) }
         if lightConsumed.contains(true) { return nil }

@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <strong>Faster Space switching, Smart Zoom from any shortcut, Keep Awake, Input Lock and Keyboard Light for macOS.</strong><br>
+  <strong>Faster Space switching, Smart Zoom from any shortcut, Keep Awake, Input Lock, Keyboard Light and Show Keys for macOS.</strong><br>
   <em>Dă-i înainte cu tupeu.</em>
 </p>
 
@@ -16,16 +16,16 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/abaicus/da-i/releases/download/v3.2.1/Da-i-3.2.1.dmg"><strong>Download Dă-i 3.2.1</strong></a>
+  <a href="https://github.com/abaicus/da-i/releases/download/v3.3/Da-i-3.3.dmg"><strong>Download Dă-i 3.3</strong></a>
   ·
   <a href="https://github.com/abaicus/da-i/releases">All releases</a>
 </p>
 
 <p align="center">
-  <img src="docs/images/da-i-window.png" width="420" alt="The Dă-i window listing its five tools, with Input Lock opened to show its shortcuts">
+  <img src="docs/images/da-i-window.png" width="420" alt="The Dă-i window listing its six tools, with Space Switching opened to show its speed">
 </p>
 
-Dă-i is a small native menu bar app with five tools. The window lists them; click a tool to open its settings in place, or **Expand All** to open every one. Each tool can be switched off in Settings, which stops it and hides it.
+Dă-i is a small native menu bar app with six tools. The window lists them; click a tool to open its settings in place, or **Expand All** to open every one. Each tool can be switched off in Settings, which stops it and hides it.
 
 ## Tools
 
@@ -81,6 +81,16 @@ Sets the backlight of the built-in keyboard, for Macs whose keyboards no longer 
 - Switches for adjusting in low light and for turning the backlight off when idle, the same settings as System Settings › Keyboard.
 - macOS switches the backlight off in a bright room whatever the level; the Keyboard Light row says so when that happens.
 
+### Show Keys
+
+Shows the keys of each shortcut as you press it, in a small pill at the bottom of the screen that fades after a moment, so a screen recording or a demo explains itself. It is off until you switch it on.
+
+- Shows key combinations with `Command`, `Control` or `Option`, function keys, and Dă-i's own shortcuts. Plain typing is not shown, so text and passwords stay off the screen.
+- **Show** can add special keys such as Return, Escape, Tab and the arrows, or every key you press, with typed words shown as running text.
+- Choose the size, whether it sits at the left, centre or right of the screen, and how long it stays, from half a second to 5 seconds.
+
+<img src="docs/images/da-i-show-keys.png" width="330" alt="The Show Keys pill showing Control, Shift, Command and V">
+
 ## Menu bar and settings
 
 <p align="center">
@@ -88,7 +98,7 @@ Sets the backlight of the built-in keyboard, for Macs whose keyboards no longer 
   <img src="docs/images/da-i-settings.png" width="380" alt="The Settings window, where each tool can be switched off">
 </p>
 
-Dă-i keeps running after its window is closed. The menu bar icon opens a small panel with a row for each tool: the Space Switching and Keep Awake switches, a lock button, the keyboard brightness slider, and the Keep Awake time chips while a timed session runs. Clicking a row opens that tool in the window. The app shows in the Dock and Command-Tab only while one of its windows is open.
+Dă-i keeps running after its window is closed. The menu bar icon opens a small panel with a row for each tool: the Space Switching, Keep Awake and Show Keys switches, a lock button, the keyboard brightness slider, and the Keep Awake time chips while a timed session runs. Clicking a row opens that tool in the window. The app shows in the Dock and Command-Tab only while one of its windows is open.
 
 **Settings** (`Command + ,`) switches individual tools off, reorders them by dragging, and sets **Open at login**.
 
@@ -96,7 +106,7 @@ Dă-i keeps running after its window is closed. The menu bar icon opens a small 
 
 - Apple silicon Mac (`arm64`)
 - macOS 14 Sonoma or newer
-- Accessibility permission, for Space Switching and Smart Zoom
+- Accessibility permission, for Space Switching, Smart Zoom, Input Lock and Show Keys
 - A trackpad is required for synthetic native swipe playback
 
 ## Installation
@@ -109,7 +119,7 @@ brew install --cask abaicus/tap/da-i
 
 Then launch Dă-i and continue from step 4. Or install it by hand:
 
-1. Download [`Da-i-3.2.1.dmg`](https://github.com/abaicus/da-i/releases/download/v3.2.1/Da-i-3.2.1.dmg).
+1. Download [`Da-i-3.3.dmg`](https://github.com/abaicus/da-i/releases/download/v3.3/Da-i-3.3.dmg).
 2. Open the disk image and drag **Dă-i** to **Applications**.
 3. Launch Dă-i.
 4. Click **Open Settings…**, then switch Dă-i on under **System Settings → Privacy & Security → Accessibility**, or drag the Dă-i tile shown on that window into the list.

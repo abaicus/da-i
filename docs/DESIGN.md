@@ -23,7 +23,7 @@ Tokens and shared components live in `Sources/SpaceShift/Theme.swift` and
 | --- | --- |
 | Surfaces | `Backdrop` (graphite gradient with two brand glows) · `card` (8% white, light edge) · `cardRaised` (12%, open or hovered) · `control` (14%) · `hairline` (8%) · `surface` (opaque, for floating panels) |
 | Text | `primary` 96% · `secondary` 74% · `tertiary` 50% · `ink` (on white) |
-| Tool colours | `brand` orange to pink · `zoom` blue · `awake` amber to brown · `lock` violet · `light` mint to teal |
+| Tool colours | `brand` orange to pink · `zoom` blue · `awake` amber to brown · `lock` violet · `light` mint to teal · `keys` pink to magenta |
 | Space | 4 · 8 · 12 · 16 · 24 |
 | Radius | small 9 (icons) · large 14 (cards) · capsule (controls) |
 | Type | `caption` 11 medium · `body` 13 · `bodyStrong` 13 semibold rounded · `title` 15 semibold rounded · `heading` 22 bold rounded |

@@ -22,6 +22,7 @@ struct Tint: Equatable {
     static let zoom = Tint(start: Color(red: 0.36, green: 0.76, blue: 1.0), end: Color(red: 0.28, green: 0.47, blue: 1.0))
     static let awake = Tint(start: Color(red: 0.92, green: 0.68, blue: 0.40), end: Color(red: 0.55, green: 0.33, blue: 0.16))
     static let lock = Tint(start: Color(red: 0.78, green: 0.58, blue: 1.0), end: Color(red: 0.50, green: 0.33, blue: 0.93))
+    static let keys = Tint(start: Color(red: 1.0, green: 0.52, blue: 0.72), end: Color(red: 0.86, green: 0.22, blue: 0.52))
     static let light = Tint(start: Color(red: 0.47, green: 0.88, blue: 0.68), end: Color(red: 0.22, green: 0.62, blue: 0.56))
 }
 

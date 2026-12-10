@@ -75,6 +75,19 @@ final class MotionController: ObservableObject {
             }
         }
     }
+    @Published var showsShowKeys: Bool {
+        didSet {
+            storage.set(showsShowKeys, forKey: showsKeysKey)
+            configureEngine()
+        }
+    }
+    /// Show Keys is off until switched on, unlike the other tools.
+    @Published var showKeysEnabled: Bool {
+        didSet {
+            storage.set(showKeysEnabled, forKey: keysEnabledKey)
+            configureEngine()
+        }
+    }
     let keyboardLight = KeyboardLightManager()
     @Published private(set) var keyboardLocked = false
     @Published private(set) var mouseLocked = false
@@ -93,6 +106,7 @@ final class MotionController: ObservableObject {
     /// Space switching and every shortcut need the event tap, which needs Accessibility access.
     var needsAccessibility: Bool {
         showsSpaceSwitching || showsSmartZoom || showsInputLock || (showsKeyboardLight && !lightShortcuts.isEmpty)
+            || (showsShowKeys && showKeysEnabled)
     }
     private var isTapRunning = false
     @Published private(set) var recordingHint: String?
@@ -111,6 +125,8 @@ final class MotionController: ObservableObject {
     private let showsZoomKey = "toolSmartZoom"
     private let showsLockKey = "toolInputLock"
     private let showsLightKey = "toolKeyboardLight"
+    private let showsKeysKey = "toolShowKeys"
+    private let keysEnabledKey = "showKeysEnabled"
     private let toolOrderKey = "toolOrder"
     private func lightKey(_ step: LightStep) -> String {
         step == .brighter ? "keyboardLightBrighterShortcut" : "keyboardLightDimmerShortcut"
@@ -123,6 +139,8 @@ final class MotionController: ObservableObject {
         }
     }
     private let lockOverlay = LockOverlay()
+    private let keyOverlay = KeyOverlay()
+    var showKeysSettings: KeyOverlaySettings { keyOverlay.settings }
     private var permissionTimer: Timer?
     private var secureInputTimer: Timer?
     private var recordingMonitor: Any?
@@ -136,6 +154,8 @@ final class MotionController: ObservableObject {
         showsSmartZoom = storage.object(forKey: showsZoomKey) as? Bool ?? true
         showsInputLock = storage.object(forKey: showsLockKey) as? Bool ?? true
         showsKeyboardLight = storage.object(forKey: showsLightKey) as? Bool ?? true
+        showsShowKeys = storage.object(forKey: showsKeysKey) as? Bool ?? true
+        showKeysEnabled = storage.bool(forKey: keysEnabledKey)
         lightShortcuts = [:]
         let savedOrder = (storage.stringArray(forKey: toolOrderKey) ?? []).compactMap(Tool.init(rawValue:))
         toolOrder = savedOrder + Tool.allCases.filter { !savedOrder.contains($0) }
@@ -157,6 +177,9 @@ final class MotionController: ObservableObject {
         }
         engine.onLightStep = { [weak self] step in
             MainActor.assumeIsolated { self?.keyboardLight.step(brighter: step == .brighter) }
+        }
+        engine.onKeys = { [weak self] keys in
+            MainActor.assumeIsolated { self?.keyOverlay.show(keys) }
         }
         engine.onBlockedInput = { [weak self] in
             MainActor.assumeIsolated { self?.lockOverlay.nudge() }
@@ -349,6 +372,11 @@ final class MotionController: ObservableObject {
     }
 
     private func configureEngine() {
+        let showsKeys = hasAccessibilityPermission && showsShowKeys && showKeysEnabled
+        keyOverlay.setActive(showsKeys)
+        engine.onKeyDown = showsKeys ? { [weak self] event in
+            MainActor.assumeIsolated { self?.keyOverlay.show(event) }
+        } : nil
         guard hasAccessibilityPermission else {
             stopEngine()
             message = "Accessibility permission required"
@@ -366,7 +394,7 @@ final class MotionController: ObservableObject {
         if !showsInputLock, engine.isLocked { engine.setLock(keyboard: false, mouse: false) }
         if engine.isLocked || isInputLocked { inputLockChanged() }
         // The shortcuts share the event tap, so it keeps running while Space switching is off.
-        guard accelerates || zoomShortcut != nil || !lockShortcuts.isEmpty || !lightShortcuts.isEmpty else {
+        guard accelerates || showsKeys || zoomShortcut != nil || !lockShortcuts.isEmpty || !lightShortcuts.isEmpty else {
             stopEngine()
             message = "Paused"
             return

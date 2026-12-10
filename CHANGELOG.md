@@ -4,6 +4,17 @@ All notable changes to Dă-i (formerly SpaceShift) are documented here.
 
 ## [Unreleased]
 
+## [3.3] - 2026-12-10
+
+### Added
+
+- Show Keys: shows the keys of each shortcut as it is pressed, in a pill at the
+  bottom of the screen, for screen recordings and demos. Off by default.
+- Show Keys can show shortcuts only, shortcuts and special keys, or every key,
+  with typed words shown as running text.
+- Settings for the size of the Show Keys pill, its position at the left, centre
+  or right, and how long it stays on screen.
+
 ## [3.2.1] - 2026-12-02
 
 ### Fixed
@@ -117,6 +128,7 @@ First release of the fork, renamed from SpaceShift to Dă-i.
 - No networking, analytics, updater, or event logging.
 - Optimized and stripped release binary with hardened runtime enabled.
 
+[3.3]: https://github.com/abaicus/da-i/releases/tag/v3.3
 [3.2.1]: https://github.com/abaicus/da-i/releases/tag/v3.2.1
 [3.2]: https://github.com/abaicus/da-i/releases/tag/v3.2
 [3.1]: https://github.com/abaicus/da-i/releases/tag/v3.1

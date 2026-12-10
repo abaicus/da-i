@@ -84,6 +84,7 @@ struct SettingsView: View {
         case .keepAwake: $keepAwake.isAvailable
         case .inputLock: $controller.showsInputLock
         case .keyboardLight: $controller.showsKeyboardLight
+        case .showKeys: $controller.showsShowKeys
         }
     }
 

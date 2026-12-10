@@ -25,6 +25,7 @@ struct StatusPanel: View {
             case .keepAwake: keepAwake.isAvailable
             case .inputLock: controller.showsInputLock
             case .keyboardLight: controller.showsKeyboardLight && light.isSupported
+            case .showKeys: controller.showsShowKeys
             }
         }
     }
@@ -115,6 +116,7 @@ struct StatusPanel: View {
         case .inputLock: controller.isInputLocked
         case .smartZoom: controller.smartZoomShortcut != nil
         case .keyboardLight: !light.isSuppressed && light.brightness > 0
+        case .showKeys: controller.showKeysEnabled
         }
     }
 
@@ -125,6 +127,7 @@ struct StatusPanel: View {
         case .inputLock: controller.primaryLock.map { "\($0.shortcut.label) unlocks" } ?? "No shortcut yet"
         case .smartZoom: controller.smartZoomShortcut?.label ?? "No shortcut yet"
         case .keyboardLight: light.isSuppressed ? "Off in bright light" : light.percent
+        case .showKeys: controller.showKeysEnabled ? "On" : "Off"
         }
     }
 
@@ -176,6 +179,10 @@ struct StatusPanel: View {
                         .help("Lock now. Press \(lock.shortcut.label) to unlock.")
                         .accessibilityLabel("Lock now")
                     }
+                case .showKeys:
+                    Toggle("Show Keys", isOn: $controller.showKeysEnabled)
+                        .toggleStyle(TintSwitchStyle(tint: .keys))
+                        .help("Show each shortcut you press on screen")
                 case .smartZoom, .keyboardLight: EmptyView()
                 }
             }
